@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PR Reactor</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #F7F5F2; --surface: #FFFFFF; --surface-elevated: #FFFFFF;
+      --border: #E8E5E0; --border-lit: #C9C6C0; --text: #1C1A18; --muted: #6B6865;
+      --primary: #1A6B4A; --primary-dark: #0F5132;
+      --amber: #C97B2A; --danger: #C0392B;
+      --veto: #A93226; --pause: #C97B2A; --clear: #1A6B4A;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1A1815; --surface: #242220; --surface-elevated: #2C2A28;
+        --border: #3A3835; --border-lit: #4A4845; --text: #F7F5F2; --muted: #A8A5A2;
+        --primary: #2D8B6A; --primary-dark: #1A6B4A;
+        --amber: #E09B4A; --danger: #D94A3D;
+        --veto: #D94A3D; --pause: #E09B4A; --clear: #2D8B6A;
+      }
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(26,107,74,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(26,107,74,0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      text-decoration: none;
+      margin-bottom: 32px;
+      transition: color 0.2s;
+    }
+    .back-link:hover { color: var(--primary); }
+
+    .step-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+      border: 1px solid rgba(26,107,74,0.3);
+      background: rgba(26,107,74,0.08);
+      color: var(--primary);
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(28px, 5vw, 36px);
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .subtitle { color: var(--muted); font-size: 15px; margin-bottom: 32px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-lit);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .pr-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .pr-body {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .pr-link {
+      display: inline-block;
+      margin-top: 12px;
+      color: var(--primary);
+      font-size: 13px;
+      text-decoration: none;
+    }
+    .pr-link:hover { text-decoration: underline; }
+
+    .comments-section { margin-top: 20px; }
+    .comment {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .comment-user { color: var(--primary); font-weight: 600; margin-bottom: 4px; }
+    .comment-body { color: var(--text); }
+    .comment-path { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+    /* Self-testimony */
+    .testimony-group { margin-bottom: 24px; }
+    .testimony-label {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: block;
+    }
+    .testimony-options {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .testimony-btn {
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .testimony-btn:hover { border-color: var(--border-lit); }
+    .testimony-btn.selected {
+      border-color: var(--primary);
+      background: rgba(26,107,74,0.12);
+      color: var(--primary);
+    }
+
+    .cta-btn {
+      width: 100%;
+      padding: 18px;
+      border-radius: 12px;
+      border: none;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      background: var(--primary);
+      color: white;
+      font-family: 'Space Grotesk', sans-serif;
+      transition: all 0.3s;
+      margin-top: 24px;
+    }
+    .cta-btn:hover:not(:disabled) {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(26,107,74,0.3);
+    }
+    .cta-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* Verdict */
+    .verdict-banner {
+      border-radius: 20px;
+      padding: 32px;
+      text-align: center;
+      margin-bottom: 32px;
+      border: 2px solid;
+    }
+    .verdict-banner.veto {
+      background: rgba(169,50,38,0.08);
+      border-color: var(--veto);
+    }
+    .verdict-banner.pause {
+      background: rgba(201,123,42,0.08);
+      border-color: var(--pause);
+    }
+    .verdict-banner.clear {
+      background: rgba(26,107,74,0.08);
+      border-color: var(--clear);
+    }
+    .verdict-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .verdict-banner.veto .verdict-label { color: var(--veto); }
+    .verdict-banner.pause .verdict-label { color: var(--pause); }
+    .verdict-banner.clear .verdict-label { color: var(--clear); }
+    .verdict-word {
+      font-family: 'Syne', sans-serif;
+      font-size: 48px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .verdict-rationale {
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.6;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .persona-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .persona-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .persona-card .icon { font-size: 24px; margin-bottom: 8px; }
+    .persona-card .name { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .persona-card .verdict {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+    }
+    .persona-card .verdict.veto { color: var(--veto); }
+    .persona-card .verdict.pause { color: var(--pause); }
+    .persona-card .verdict.clear { color: var(--clear); }
+    .persona-card .summary { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .error-box {
+      background: rgba(192,57,43,0.08);
+      border: 1px solid rgba(192,57,43,0.25);
+      border-radius: 12px;
+      padding: 16px;
+      color: var(--danger);
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 48px 24px;
+    }
+    .loading-dots {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .loading-dots span {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--primary);
+      animation: bounce 1.4s ease-in-out infinite both;
+    }
+    .loading-dots span:nth-child(1) { animation-delay: -0.32s; }
+    .loading-dots span:nth-child(2) { animation-delay: -0.16s; }
+    .loading-dots span:nth-child(3) { animation-delay: 0s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div class="page">
+
+  <a href="/" class="back-link">← Back to PR Reactor</a>
+
+  <div id="step1" class="step-container">
+    <span class="step-badge">Step 1 — Case Filed</span>
+    <h1>PR Under Review</h1>
+    <p class="subtitle">Fetching PR data from GitHub...</p>
+    <div id="prLoading" class="loading">
+      <div class="loading-dots">
+        <span></span><span></span><span></span>
+      </div>
+      <p style="color:var(--muted)">Gathering evidence...</p>
+    </div>
+    <div id="prContent" class="hidden"></div>
+  </div>
+
+  <div id="step2" class="step-container hidden">
+    <span class="step-badge">Step 2 — Self-Testimony</span>
+    <h1>Rate Your Review</h1>
+    <p class="subtitle">Be honest. The AI will compare your self-assessment to the evidence.</p>
+
+    <div class="card">
+      <div class="testimony-group">
+        <label class="testimony-label">How thorough was your review?</label>
+        <div class="testimony-options" data-key="thoroughness">
+          <button type="button" class="testimony-btn" data-val="superficial">Superficial</button>
+          <button type="button" class="testimony-btn" data-val="adequate">Adequate</button>
+          <button type="button" class="testimony-btn" data-val="thorough">Thorough</button>
+          <button type="button" class="testimony-btn" data-val="exhaustive">Exhaustive</button>
+        </div>
+      </div>
+      <div class="testimony-group">
+        <label class="testimony-label">Did you base feedback on code evidence?</label>
+        <div class="testimony-options" data-key="evidenceBased">
+          <button type="button" class="testimony-btn" data-val="mostly_gut">Mostly gut feeling</button>
+          <button type="button" class="testimony-btn" data-val="some_evidence">Some evidence</button>
+          <button type="button" class="testimony-btn" data-val="mostly_evidence">Mostly evidence</button>
+          <button type="button" class="testimony-btn" data-val="fully_evidence">Fully evidence-based</button>
+        </div>
+      </div>
+      <div class="testimony-group">
+        <label class="testimony-label">How consistent was your feedback across the PR?</label>
+        <div class="testimony-options" data-key="consistency">
+          <button type="button" class="testimony-btn" data-val="inconsistent">Inconsistent</button>
+          <button type="button" class="testimony-btn" data-val="mixed">Mixed</button>
+          <button type="button" class="testimony-btn" data-val="consistent">Consistent</button>
+          <button type="button" class="testimony-btn" data-val="very_consistent">Very consistent</button>
+        </div>
+      </div>
+      <button id="getVerdictBtn" class="cta-btn" disabled>⚖️ Get My Verdict →</button>
+    </div>
+  </div>
+
+  <div id="step3" class="step-container hidden">
+    <span class="step-badge">Step 3 — The Verdict</span>
+    <div id="verdictLoading" class="loading">
+      <div class="loading-dots"><span></span><span></span><span></span></div>
+      <p style="color:var(--muted)">Three AI lenses are analyzing your judgement...</p>
+    </div>
+    <div id="verdictContent" class="hidden"></div>
+  </div>
+
+</div>
+
+<script>
+  const prUrl = new URLSearchParams(location.search).get('url') || sessionStorage.getItem('prUrl');
+
+  if (!prUrl || !/^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/.test(prUrl)) {
+    location.href = '/';
+    throw new Error('No valid PR URL');
+  }
+
+  let prData = null;
+  let selfTestimony = {};
+
+  // Step 1: Fetch PR
+  async function fetchPR() {
+    const res = await fetch('/api/fetch-pr', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: prUrl })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to fetch PR');
+    return { pr: data.pr, demo: data.demo, fetchError: data.fetchError };
+  }
+
+  function renderPR(result) {
+    const pr = result.pr;
+    const loading = document.getElementById('prLoading');
+    const content = document.getElementById('prContent');
+    loading.classList.add('hidden');
+
+    const demoBanner = result.demo ? `
+      <div class="card" style="border-color:var(--pause);background:rgba(255,176,32,0.08);margin-bottom:16px">
+        <div class="card-title">⚠️ Demo Mode</div>
+        <p style="font-size:13px;color:var(--muted)">${escapeHtml(result.fetchError || 'Using sample data so you can still see the verdict flow.')}</p>
+        <p style="font-size:12px;color:var(--muted);margin-top:8px">Add GITHUB_TOKEN and GROQ_API_KEY to .env for full analysis.</p>
+      </div>
+    ` : '';
+
+    const comments = [...(pr.reviewComments || []), ...(pr.comments || [])];
+    content.innerHTML = demoBanner + `
+      <div class="card">
+        <div class="card-title">Pull Request</div>
+        <div class="pr-title">${escapeHtml(pr.title)}</div>
+        ${pr.body ? `<div class="pr-body">${escapeHtml(pr.body)}</div>` : ''}
+        <a href="${escapeHtml(pr.html_url)}" target="_blank" rel="noopener" class="pr-link">View on GitHub →</a>
+        ${comments.length ? `
+          <div class="comments-section">
+            <div class="card-title" style="margin-top:20px">Review Comments</div>
+            ${comments.slice(0, 15).map(c => `
+              <div class="comment">
+                <div class="comment-user">${escapeHtml(c.user || 'Unknown')}</div>
+                ${c.path ? `<div class="comment-path">${escapeHtml(c.path)}</div>` : ''}
+                <div class="comment-body">${escapeHtml((c.body || '').slice(0, 500))}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<p style="color:var(--muted);margin-top:16px;font-size:13px">No review comments found.</p>'}
+      </div>
+      <button id="continueBtn" class="cta-btn">Continue to Self-Testimony →</button>
+    `;
+    content.classList.remove('hidden');
+
+    document.getElementById('continueBtn').onclick = () => {
+      document.getElementById('step1').classList.add('hidden');
+      document.getElementById('step2').classList.remove('hidden');
+    };
+  }
+
+  function escapeHtml(s) {
+    const div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  // Step 2: Self-testimony
+  document.querySelectorAll('.testimony-btn[data-val]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const group = btn.closest('.testimony-options');
+      group.querySelectorAll('.testimony-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selfTestimony[group.dataset.key] = btn.dataset.val;
+      document.getElementById('getVerdictBtn').disabled =
+        !selfTestimony.thoroughness || !selfTestimony.evidenceBased || !selfTestimony.consistency;
+    });
+  });
+
+  document.getElementById('getVerdictBtn').addEventListener('click', async () => {
+    document.getElementById('step2').classList.add('hidden');
+    document.getElementById('step3').classList.remove('hidden');
+    document.getElementById('verdictLoading').classList.remove('hidden');
+    document.getElementById('verdictContent').classList.add('hidden');
+
+    try {
+      const res = await fetch('/api/analyse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: prUrl, prData, selfTestimony })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Analysis failed');
+      renderVerdict(data.verdict);
+    } catch (err) {
+      document.getElementById('verdictLoading').innerHTML =
+        `<div class="error-box">⚠️ ${escapeHtml(err.message)}</div>
+         <a href="/" class="back-link">← Try again</a>`;
+    }
+  });
+
+  function renderVerdict(v) {
+    document.getElementById('verdictLoading').classList.add('hidden');
+    const vc = v.verdict || 'PAUSE';
+    const personas = [
+      { key: 'biasHunter', name: 'The Bias Hunter', icon: '🛡️' },
+      { key: 'fairnessJudge', name: 'The Fairness Judge', icon: '⚖️' },
+      { key: 'evidenceAnalyst', name: 'The Evidence Analyst', icon: '🔬' }
+    ];
+    document.getElementById('verdictContent').innerHTML = `
+      <div class="verdict-banner ${vc.toLowerCase()}">
+        <div class="verdict-label">Final Verdict</div>
+        <div class="verdict-word">${vc}</div>
+        <p class="verdict-rationale">${escapeHtml(v.verdictRationale || '')}</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Persona Breakdown</div>
+        <div class="persona-grid">
+          ${personas.map(p => {
+            const d = v[p.key] || {};
+            const pv = (d.verdict || 'N/A').toUpperCase();
+            const pClass = ['VETO','PAUSE','CLEAR'].includes(pv) ? pv.toLowerCase() : '';
+            return `
+              <div class="persona-card">
+                <div class="icon">${p.icon}</div>
+                <div class="name">${p.name}</div>
+                <div class="verdict ${pClass}">${pv}</div>
+                <div class="summary">${escapeHtml(d.summary || '-')}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+      <a href="/" class="cta-btn" style="display:block;text-align:center;text-decoration:none;line-height:54px">Analyse Another PR →</a>
+    `;
+    document.getElementById('verdictContent').classList.remove('hidden');
+  }
+
+  // Run
+  fetchPR()
+    .then(result => {
+      prData = result.pr;
+      renderPR(result);
+    })
+    .catch(err => {
+      document.getElementById('prLoading').innerHTML =
+        `<div class="error-box">⚠️ ${escapeHtml(err.message)}</div>
+         <a href="/" class="back-link">← Try again</a>`;
+    });
+</script>
+
+</body>
+</html>

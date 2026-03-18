@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PR Reactor</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:             #F7F5F2;
+      --surface:       #FFFFFF;
+      --surface-elevated: #FFFFFF;
+      --border:        #E8E5E0;
+      --border-lit:    #C9C6C0;
+      --text:          #1C1A18;
+      --muted:         #6B6865;
+      --primary:       #1A6B4A;
+      --primary-dark:  #0F5132;
+      --amber:         #C97B2A;
+      --amber-dark:    #B8651A;
+      --danger:        #C0392B;
+      --danger-dark:   #A93226;
+      --veto:          #A93226;
+      --pause:         #C97B2A;
+      --clear:         #1A6B4A;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1A1815;
+        --surface: #242220;
+        --surface-elevated: #2C2A28;
+        --border: #3A3835;
+        --border-lit: #4A4845;
+        --text: #F7F5F2;
+        --muted: #A8A5A2;
+        --primary: #2D8B6A;
+        --primary-dark: #1A6B4A;
+        --amber: #E09B4A;
+        --amber-dark: #C97B2A;
+        --danger: #D94A3D;
+        --danger-dark: #C0392B;
+        --veto: #D94A3D;
+        --pause: #E09B4A;
+        --clear: #2D8B6A;
+      }
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── SPOTLIGHT (mouse-follow) ── */
+    .spotlight {
+      position: fixed;
+      width: 600px; height: 600px;
+      left: 50%; top: 50%;
+      background: radial-gradient(circle, rgba(26,107,74,0.06) 0%, transparent 60%);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      transform: translate(-50%, -50%);
+      transition: left 0.15s ease-out, top 0.15s ease-out;
+    }
+
+    /* ── ANIMATED GRID BACKGROUND ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(26,107,74,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(26,107,74,0.03) 1px, transparent 1px);
+      background-size: 56px 56px;
+      pointer-events: none;
+      z-index: 0;
+      animation: gridPulse 8s ease-in-out infinite;
+    }
+    @keyframes gridPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* ── GLOW ORBS (enhanced) ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(140px);
+      pointer-events: none;
+      z-index: 0;
+      animation: orbFloat 20s ease-in-out infinite;
+    }
+    .orb-1 {
+      width: 800px; height: 800px;
+      background: radial-gradient(circle, var(--primary) 0%, transparent 70%);
+      top: -300px; left: -300px;
+      opacity: 0.12;
+    }
+    .orb-2 {
+      width: 550px; height: 550px;
+      background: radial-gradient(circle, var(--amber) 0%, transparent 70%);
+      bottom: -200px; right: -200px;
+      opacity: 0.06;
+      animation-delay: -10s;
+    }
+    .orb-3 {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, var(--primary) 0%, transparent 70%);
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      opacity: 0.04;
+      animation-delay: -5s;
+    }
+    @keyframes orbFloat {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(30px, -20px) scale(1.05); }
+      66% { transform: translate(-20px, 30px) scale(0.95); }
+    }
+
+    /* ── LAYOUT ── */
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 24px 100px;
+    }
+
+    /* ── ANIMATION UTILITIES ── */
+    .animate-in {
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeInUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .delay-1 { animation-delay: 0.1s; }
+    .delay-2 { animation-delay: 0.2s; }
+    .delay-3 { animation-delay: 0.3s; }
+    .delay-4 { animation-delay: 0.4s; }
+    .delay-5 { animation-delay: 0.5s; }
+    .delay-6 { animation-delay: 0.6s; }
+    .delay-7 { animation-delay: 0.7s; }
+    .delay-8 { animation-delay: 0.8s; }
+    @keyframes fadeInUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── HERO ── */
+    .hero { text-align: center; max-width: 720px; width: 100%; margin-bottom: 56px; padding: 0 16px; box-sizing: border-box; }
+
+    .hero-title {
+      font-size: clamp(42px, 8vw, 72px);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+      font-family: 'Syne', 'Space Grotesk', sans-serif;
+      display: block;
+      width: 100%;
+      text-align: center;
+    }
+    .hero-title .pr { color: var(--text); }
+    .hero-title .reactor {
+      color: var(--primary);
+    }
+    .hero-title .ai-tag {
+      display: inline-block;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--primary);
+      background: rgba(26,107,74,0.12);
+      border: 1px solid rgba(26,107,74,0.3);
+      border-radius: 8px;
+      padding: 4px 12px;
+      vertical-align: middle;
+      margin-left: 12px;
+      letter-spacing: 0.08em;
+    }
+
+    .hero-verdict-line {
+      font-size: clamp(14px, 2vw, 17px);
+      color: var(--muted);
+      margin-bottom: 16px;
+      letter-spacing: 0.02em;
+      line-height: 1.5;
+    }
+
+    .hero-confrontation {
+      font-size: clamp(18px, 2.5vw, 24px);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.4;
+      margin-bottom: 10px;
+    }
+    .hero-confrontation span { color: var(--danger); }
+
+    .hero-sub {
+      font-size: 14px;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    /* ── IMPACT STATS ── */
+    .impact-row {
+      display: flex;
+      gap: 24px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin: 20px 0 28px;
+    }
+    .impact-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .impact-item strong { color: var(--primary); font-weight: 800; }
+
+    /* ── VERDICT BADGES ROW ── */
+    .verdict-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin: 24px 0 48px;
+      flex-wrap: wrap;
+    }
+    .verdict-chip {
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      border: 1px solid;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .verdict-chip:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+    .chip-veto  { color: var(--veto);  border-color: rgba(169,50,38,0.4);  background: rgba(169,50,38,0.08); }
+    .chip-pause { color: var(--pause); border-color: rgba(201,123,42,0.4);  background: rgba(201,123,42,0.08); }
+    .chip-clear { color: var(--clear); border-color: rgba(26,107,74,0.4); background: rgba(26,107,74,0.08); }
+
+    /* ── PERSONA PREVIEW CARDS ── */
+    .personas-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      width: 100%;
+      max-width: 720px;
+      margin-bottom: 40px;
+    }
+    .persona-card {
+      background: linear-gradient(180deg, var(--surface-elevated) 0%, var(--surface) 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px 22px;
+      text-align: center;
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .persona-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--primary);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .persona-card:hover {
+      border-color: rgba(26,107,74,0.4);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.08);
+    }
+    .persona-card:hover::before { opacity: 1; }
+    .persona-icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+      filter: grayscale(0.2);
+    }
+    .persona-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .persona-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* ── INPUT CARD ── */
+    .card {
+      width: 100%;
+      max-width: 680px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      transition: box-shadow 0.3s, border-color 0.3s;
+    }
+    .card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+    .card-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .card-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--border), transparent);
+    }
+
+    .input-wrap {
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .input-icon {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 18px;
+      transition: color 0.2s;
+    }
+    .input-wrap:focus-within .input-icon { color: var(--primary); }
+    .pr-input {
+      width: 100%;
+      padding: 18px 18px 18px 50px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 15px;
+      font-family: 'JetBrains Mono', monospace;
+      outline: none;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .pr-input::placeholder { color: var(--muted); font-family: 'Inter', sans-serif; }
+    .pr-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(26,107,74,0.15);
+    }
+
+    /* ── ERROR (improved) ── */
+    .error-box {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      background: rgba(192,57,43,0.08);
+      border: 1px solid rgba(192,57,43,0.25);
+      border-radius: 12px;
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      animation: errorShake 0.5s ease;
+    }
+    .error-box.visible { display: flex; }
+    @keyframes errorShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-4px); }
+      40% { transform: translateX(4px); }
+      60% { transform: translateX(-2px); }
+      80% { transform: translateX(2px); }
+    }
+
+    /* ── CTA BUTTON ── */
+    .cta-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+    }
+    .cta-btn {
+      width: 100%;
+      padding: 20px;
+      border-radius: 12px;
+      border: none;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      background: var(--primary);
+      color: white;
+      position: relative;
+      overflow: hidden;
+      font-family: 'Space Grotesk', sans-serif;
+      box-shadow: 0 2px 8px rgba(26,107,74,0.25);
+    }
+    .cta-btn:hover:not(:disabled) {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(26,107,74,0.3);
+    }
+    .cta-btn:active:not(:disabled) { transform: translateY(-1px); }
+    .cta-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .cta-wrap.cta-loading { }
+    .cta-btn.loading {
+      background: linear-gradient(135deg, var(--surface-elevated), var(--surface));
+      box-shadow: none;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .cta-btn.loading .btn-text { display: none; }
+    .cta-btn.loading .btn-loader { display: flex; }
+    .btn-loader {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .loader-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      animation: loaderBounce 1.4s ease-in-out infinite both;
+    }
+    .loader-dot:nth-child(1) { animation-delay: -0.32s; }
+    .loader-dot:nth-child(2) { animation-delay: -0.16s; }
+    .loader-dot:nth-child(3) { animation-delay: 0s; }
+    @keyframes loaderBounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    /* ── MARQUEE TICKER ── */
+    .marquee-wrap {
+      width: 100%;
+      overflow: hidden;
+      margin: 32px 0 40px;
+      padding: 16px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .marquee {
+      display: flex;
+      gap: 48px;
+      animation: marquee 25s linear infinite;
+    }
+    .marquee span {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .marquee span:nth-child(odd) { color: var(--primary); }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* ── EXAMPLE PRS ── */
+    .examples-section { width: 100%; max-width: 680px; }
+    .examples-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .examples-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--border), transparent);
+    }
+    .example-list { display: flex; flex-direction: column; gap: 8px; }
+    .example-btn {
+      width: 100%;
+      padding: 14px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid transparent;
+      border-radius: 12px;
+      color: var(--primary);
+      font-size: 13px;
+      font-family: 'JetBrains Mono', monospace;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .example-btn:hover {
+      border-left-color: var(--primary);
+      background: rgba(26,107,74,0.06);
+      color: var(--primary-dark);
+      transform: translateX(4px);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .example-btn:active { transform: translateX(2px) scale(0.99); }
+    .example-btn .risk {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: 'Space Grotesk', sans-serif;
+      letter-spacing: 0.08em;
+    }
+    .risk-high   { background: rgba(169,50,38,0.12);  color: var(--veto);  border: 1px solid rgba(169,50,38,0.25); }
+    .risk-medium { background: rgba(201,123,42,0.12); color: var(--pause); border: 1px solid rgba(201,123,42,0.25); }
+    .risk-low    { background: rgba(26,107,74,0.12);  color: var(--clear); border: 1px solid rgba(26,107,74,0.25); }
+
+    /* ── HOW IT WORKS ── */
+    .steps-section {
+      width: 100%;
+      max-width: 720px;
+      margin-top: 56px;
+    }
+    .steps-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 16px;
+      text-align: center;
+      transition: all 0.3s;
+    }
+    .step:hover {
+      border-color: var(--border-lit);
+      transform: translateY(-2px);
+    }
+    .step-icon { font-size: 28px; margin-bottom: 10px; }
+    .step-icon-svg { color: var(--primary); display: flex; align-items: center; justify-content: center; }
+    .step-num {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: 0.12em;
+      margin-bottom: 6px;
+    }
+    .step-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+    .step-desc  { font-size: 11px; color: var(--muted); line-height: 1.45; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      .personas-row { grid-template-columns: 1fr; }
+      .steps-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .steps-grid { grid-template-columns: 1fr; }
+      .hero-title .ai-tag { margin-left: 0; margin-top: 8px; display: inline-block; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<div class="page">
+
+  <!-- Spotlight (mouse-follow) -->
+  <div id="spotlight" class="spotlight"></div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1 class="hero-title animate-in delay-2">
+      <span class="pr">PR</span> <span class="reactor">REACTOR</span>
+      <span class="ai-tag">AI</span>
+    </h1>
+
+    <div class="verdict-row animate-in delay-3">
+      <span class="verdict-chip chip-veto">🔴 VETO</span>
+      <span class="verdict-chip chip-pause">🟡 PAUSE</span>
+      <span class="verdict-chip chip-clear">🟢 CLEAR</span>
+    </div>
+
+    <p class="hero-confrontation animate-in delay-3">
+      Code gets reviewed.<br/>
+      <span>Reviewers never do.</span>
+    </p>
+    <p class="hero-verdict-line animate-in delay-4">
+      Paste any GitHub PR URL. Get a verdict on <em>your</em> review — not the code.
+    </p>
+    <p class="hero-sub animate-in delay-4">
+      "It doesn't review your code. It judges whether <em>you</em> are qualified to."
+    </p>
+    <div class="impact-row animate-in delay-4">
+      <span class="impact-item"><strong>3</strong> Judgement Lenses</span>
+      <span class="impact-item"><strong>8</strong> Bias Checks</span>
+      <span class="impact-item"><strong>1</strong> Final Verdict</span>
+    </div>
+  </div>
+
+  <!-- Marquee -->
+  <div class="marquee-wrap animate-in delay-4">
+    <div class="marquee">
+      <span>🔴 VETO — Block the merge</span>
+      <span>🟡 PAUSE — Needs improvement</span>
+      <span>🟢 CLEAR — Ship it</span>
+      <span>⚖️ Three AI lenses judge your review</span>
+      <span>🧠 Bias • Fairness • Evidence</span>
+      <span>🔴 VETO — Block the merge</span>
+      <span>🟡 PAUSE — Needs improvement</span>
+      <span>🟢 CLEAR — Ship it</span>
+      <span>⚖️ Three AI lenses judge your review</span>
+      <span>🧠 Bias • Fairness • Evidence</span>
+    </div>
+  </div>
+
+  <!-- Persona Preview Cards -->
+  <div class="personas-row animate-in delay-4">
+    <div class="persona-card">
+      <div class="persona-icon">🛡️</div>
+      <div class="persona-title">The Bias Hunter</div>
+      <div class="persona-desc">Detects confirmation bias, anchoring & blind spots in your review</div>
+    </div>
+    <div class="persona-card">
+      <div class="persona-icon">⚖️</div>
+      <div class="persona-title">The Fairness Judge</div>
+      <div class="persona-desc">Evaluates consistency, rigor & objectivity across your feedback</div>
+    </div>
+    <div class="persona-card">
+      <div class="persona-icon">🔬</div>
+      <div class="persona-title">The Evidence Analyst</div>
+      <div class="persona-desc">Checks if your verdict is backed by code, not gut feeling</div>
+    </div>
+  </div>
+
+  <!-- Input Card -->
+  <div class="card animate-in delay-5">
+    <div class="card-label">⚖️ File Your Case</div>
+
+    <div class="input-wrap">
+      <span class="input-icon">🔗</span>
+      <input
+        id="prInput"
+        class="pr-input"
+        type="url"
+        placeholder="https://github.com/owner/repo/pull/123"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
+
+    <div id="errorBox" class="error-box">
+      <span>⚠️</span>
+      <span id="errorMsg">Invalid GitHub PR URL. Format: github.com/owner/repo/pull/123</span>
+    </div>
+
+    <div class="cta-wrap">
+      <button id="ctaBtn" class="cta-btn" onclick="runAnalysis()">
+        <span class="btn-text">⚖️ Put My Review On Trial →</span>
+        <span class="btn-loader">
+          <span class="loader-dot"></span>
+          <span class="loader-dot"></span>
+          <span class="loader-dot"></span>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Example PRs -->
+  <div class="examples-section animate-in delay-6">
+    <div class="examples-label">Try a Demo PR</div>
+    <div class="example-list">
+      <button class="example-btn" onclick="loadExample('https://github.com/vercel/next.js/pull/60461')">
+        🔗 github.com/vercel/next.js/pull/60461
+        <span class="risk risk-high">HIGH RISK</span>
+      </button>
+      <button class="example-btn" onclick="loadExample('https://github.com/facebook/react/pull/27519')">
+        🔗 github.com/facebook/react/pull/27519
+        <span class="risk risk-medium">MEDIUM</span>
+      </button>
+      <button class="example-btn" onclick="loadExample('https://github.com/tailwindlabs/tailwindcss/pull/13056')">
+        🔗 github.com/tailwindlabs/tailwindcss/pull/13056
+        <span class="risk risk-low">LOW RISK</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- How It Works -->
+  <div class="steps-section animate-in delay-7">
+    <div class="steps-label">How the Trial Works</div>
+    <div class="steps-grid">
+      <div class="step">
+        <div class="step-icon">📋</div>
+        <div class="step-num">STEP 01</div>
+        <div class="step-title">Case Filed</div>
+        <div class="step-desc">Paste PR URL. Intelligence gathered from GitHub.</div>
+      </div>
+      <div class="step">
+        <div class="step-icon">🤔</div>
+        <div class="step-num">STEP 02</div>
+        <div class="step-title">Self-Testimony</div>
+        <div class="step-desc">You rate your own review before seeing the verdict.</div>
+      </div>
+      <div class="step">
+        <div class="step-icon">🧠</div>
+        <div class="step-num">STEP 03</div>
+        <div class="step-title">AI Judgement</div>
+        <div class="step-desc">Biases, blind spots & patterns analysed.</div>
+      </div>
+      <div class="step">
+        <div class="step-icon step-icon-svg">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M8 12l3 3 5-6"/>
+          </svg>
+        </div>
+        <div class="step-num">STEP 04</div>
+        <div class="step-title">The Verdict</div>
+        <div class="step-desc">VETO, PAUSE or CLEAR — with full evidence.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Spotlight follows mouse
+  const spotlight = document.getElementById('spotlight');
+  document.addEventListener('mousemove', (e) => {
+    if (spotlight) {
+      spotlight.style.left = e.clientX + 'px';
+      spotlight.style.top = e.clientY + 'px';
+      spotlight.style.transform = 'translate(-50%, -50%)';
+    }
+  });
+
+  function loadExample(url) {
+    const input = document.getElementById('prInput');
+    const err = document.getElementById('errorBox');
+    const btn = document.getElementById('ctaBtn');
+    input.value = url;
+    input.focus();
+    err.classList.remove('visible');
+    btn.disabled = false;
+  }
+
+  function isValidPRUrl(url) {
+    return /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/.test(url);
+  }
+
+  document.getElementById('prInput').addEventListener('input', function () {
+    const val = this.value.trim();
+    const btn = document.getElementById('ctaBtn');
+    const err = document.getElementById('errorBox');
+    if (!val) { err.classList.remove('visible'); btn.disabled = false; return; }
+    if (!isValidPRUrl(val)) {
+      err.classList.add('visible');
+      document.getElementById('errorMsg').textContent =
+        'Invalid URL. Expected: https://github.com/owner/repo/pull/123';
+      btn.disabled = true;
+    } else {
+      err.classList.remove('visible');
+      btn.disabled = false;
+    }
+  });
+
+  function runAnalysis() {
+    const url = document.getElementById('prInput').value.trim();
+    if (!url || !isValidPRUrl(url)) {
+      const err = document.getElementById('errorBox');
+      err.classList.add('visible');
+      document.getElementById('errorMsg').textContent =
+        'Please enter a valid GitHub PR URL to proceed.';
+      err.style.animation = 'none';
+      err.offsetHeight;
+      err.style.animation = 'errorShake 0.5s ease';
+      return;
+    }
+    const btn = document.getElementById('ctaBtn');
+    const wrap = btn.closest('.cta-wrap');
+    btn.disabled = true;
+    btn.classList.add('loading');
+    if (wrap) wrap.classList.add('cta-loading');
+
+    sessionStorage.setItem('prUrl', url);
+    setTimeout(() => {
+      const loader = btn.querySelector('.btn-loader');
+      loader.innerHTML = '<span style="color:var(--clear)">✓</span> Redirecting to trial...';
+      window.location.href = '/analyse?url=' + encodeURIComponent(url);
+    }, 1200);
+  }
+</script>
+
+</body>
+</html>

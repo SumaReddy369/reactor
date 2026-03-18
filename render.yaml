@@ -1,0 +1,12 @@
+# Render.com deployment — add this repo, set env vars in dashboard
+services:
+  - type: web
+    name: reviewsense-ai
+    env: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
